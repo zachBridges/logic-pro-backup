@@ -1,9 +1,26 @@
 #!/bin/bash
 set -eou pipefail
 
-# TODO try rynsc and see if its better for this. Progress bars would be nice.
-# TODO provide time taken to run this entire thing
+copy_with_progress() {
+    if [[ $# -ne 2 ]]; then
+        echo "💥 Error: copy_with_progress requires exactly 2 arguments." >&2
+        echo "Usage: copy_with_progress <source> <destination>" >&2
+        exit 1
+    fi
 
+    if ! rsync --info=progress2 --version >/dev/null 2>&1; then
+        echo "Error: Your version of rsync does not support --info=progress2." >&2
+        echo "Install rsync 3.x or newer (e.g., via Homebrew)." >&2
+        exit 1
+    fi
+
+    local source="$1"
+    local destination="$2"
+
+    rsync -ah --info=progress2 "$source" "$destination"
+}
+
+SECONDS=0
 EXTERNAL_HARD_DRIVE_NAME="breezy"
 DESTINATION_PARENT_FOLDER_NAME="m4-macbook-backups"
 
@@ -13,7 +30,7 @@ if [ $DEBUG_MODE -gt 0 ]; then
 else
     TODAYS_DATE=$(date +"%Y-%m-%d")
 fi
-DESTINATION_FOLDER_NAME="/Volumes/$EXTERNAL_HARD_DRIVE_NAME/$DESTINATION_PARENT_FOLDER_NAME/$TODAYS_DATE"
+DESTINATION_FOLDER_NAME="/Volumes/$EXTERNAL_HARD_DRIVE_NAME/$DESTINATION_PARENT_FOLDER_NAME/$TODAYS_DATE-temp"
 
 # Jidoka steps
 # Check the destination drive is available: /Volumes/breezy/
@@ -38,17 +55,21 @@ if [ -n "$(pgrep Logic)" ]; then
     echo "💥 Logic Pro is currently running. Files will not be backed up."
     exit 1
 fi
+
 # make a new folder with today's date formatted 2024-08-30
 mkdir "$DESTINATION_FOLDER_NAME"
 echo "New backup folder created"
-
+echo "Files will be written to $DESTINATION_FOLDER_NAME"
 echo "Copying all known critical Logic Pro configuration files"
-cp -r "$HOME/Music/Audio Music Apps/" "$DESTINATION_FOLDER_NAME/Audio Music Apps"
+copy_with_progress "$HOME/Music/Audio Music Apps/" "$DESTINATION_FOLDER_NAME/Audio Music Apps"
 echo "Finished backing up configuration"
-
 Echo "Copying the entire ~/Music/Logic/ directory - which includes all Logic Pro projects"
-cp -r "$HOME/Music/Logic" "$DESTINATION_FOLDER_NAME"
+copy_with_progress "$HOME/Music/Logic" "$DESTINATION_FOLDER_NAME"
 echo "Finished backing up projects"
-
+echo
 echo "✨ Backup complete 💪🏽 "
-echo "Files written to $DESTINATION_FOLDER_NAME"
+printf 'Completed in %02d:%02d:%02d (HH:MM:SS)\n' \
+    $((SECONDS/3600)) \
+    $(((SECONDS%3600)/60)) \
+    $((SECONDS%60))
+
