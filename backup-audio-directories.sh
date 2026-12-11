@@ -49,9 +49,9 @@ command -v pgrep >/dev/null
 
 # If Logic Pro X already running, throw error. E.g., don't try and read/write files are in-use.
 # If pgrep exits 0, one or more processes were found.
-# TODO: Need a more specific check for logic Pro.  There's a LogicProThumbnailExtension that's getting
-# picked up b y this.
-if [ -n "$(pgrep Logic)" ]; then
+# We use pgrep -x for a specific process name match. Logic runs LogicProThumbnailExtension
+# which gets picked up unless we use -x
+if [ -n "$(pgrep -x Logic)" ]; then
     echo "💥 Logic Pro is currently running. Files will not be backed up."
     exit 1
 fi
